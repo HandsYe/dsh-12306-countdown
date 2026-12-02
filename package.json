@@ -1,0 +1,32 @@
+{
+  "name": "@handsye/railway-holiday-countdown",
+  "version": "1.1.0",
+  "description": "12306 holiday ticket-sale countdown with station sale times, verified holidays and manual entries.",
+  "license": "MIT",
+  "author": "HandsYe",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HandsYe/dsh-12306-countdown.git"
+  },
+  "homepage": "https://github.com/HandsYe/dsh-12306-countdown#readme",
+  "bugs": { "url": "https://github.com/HandsYe/dsh-12306-countdown/issues" },
+  "keywords": ["dsh-plugin", "deepseek-harness", "12306", "countdown"],
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": ["index.js", "client.js", "cordis.patch.yml", "locale/*.json", "icon.svg", "README.md", "LICENSE"],
+  "scripts": { "check": "node --check index.js && node --check client.js && node --test tests/countdown.test.cjs" },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-locale", "@deepseek-ai/dsh-client-ui-conversation"]
+    }
+  }
+}
