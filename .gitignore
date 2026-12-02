@@ -1,4 +1,5 @@
 node_modules/
+.browser-probe/
 .DS_Store
 Thumbs.db
 *.log

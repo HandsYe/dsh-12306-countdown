@@ -174,14 +174,15 @@ window.__ModuleLoader__.load({
       React.useEffect(() => { const update = () => setVisible(cardVisible); visibilityListeners.add(update); return () => visibilityListeners.delete(update); }, []);
       React.useEffect(() => { const timer = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(timer); }, []);
       React.useEffect(() => { if (!['saved', 'updated'].includes(notice)) return; const timer = setTimeout(() => setNotice(''), 1000); return () => clearTimeout(timer); }, [notice]);
-      React.useEffect(() => {
-        function keepVisible() {
-          const rect = cardRef.current?.getBoundingClientRect(); if (!rect) return;
-          const next = clampPosition(positionRef.current, window.innerWidth, window.innerHeight, rect);
-          if (next.x !== positionRef.current.x || next.y !== positionRef.current.y) { positionRef.current = next; setPosition(next); saveJSON(POSITION_KEY, next); }
-        }
-        window.addEventListener('resize', keepVisible); keepVisible(); return () => window.removeEventListener('resize', keepVisible);
+      const keepVisible = React.useCallback(() => {
+        const rect = cardRef.current?.getBoundingClientRect(); if (!rect) return;
+        const next = clampPosition(positionRef.current, window.innerWidth, window.innerHeight, rect);
+        if (next.x !== positionRef.current.x || next.y !== positionRef.current.y) { positionRef.current = next; setPosition(next); saveJSON(POSITION_KEY, next); }
       }, []);
+      React.useEffect(() => {
+        window.addEventListener('resize', keepVisible); return () => window.removeEventListener('resize', keepVisible);
+      }, [keepVisible]);
+      React.useLayoutEffect(() => { if (visible) keepVisible(); }, [visible, editing, keepVisible]);
       function dragStart(event) {
         if (event.button !== 0 || event.target.closest('button,input,textarea,.rtc-editor')) return;
         const rect = cardRef.current.getBoundingClientRect(); dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, left: rect.left, top: rect.top };
