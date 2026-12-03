@@ -260,7 +260,7 @@ window.__ModuleLoader__.load({
       if (!visible) return null;
       const card = h('section', {
         ref: cardRef, className: 'rtc-card', style: { left: position.x, top: position.y }, tabIndex: 0, 'aria-label': text.title + '。' + text.drag,
-        onPointerDown: dragStart, onPointerMove: dragMove, onPointerUp: dragEnd, onPointerCancel: dragEnd, onKeyDown: keyDown,
+        onClick: (event) => event.stopPropagation(), onPointerDown: dragStart, onPointerMove: dragMove, onPointerUp: dragEnd, onPointerCancel: dragEnd, onKeyDown: keyDown,
       },
         h('div', { className: 'rtc-head' },
           h('div', { className: 'rtc-logo', 'aria-hidden': true }, '票'),
