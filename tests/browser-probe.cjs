@@ -32,6 +32,8 @@ assert.equal(healed.hosts,1,'exactly one card host must exist');
 await ev('document.querySelector("[data-rtc-overlay]").setAttribute("inert","")');await sleep(1400);const inerted=await state('inerted');assert.equal(inerted.card.visible,true,'card element must survive an inert host');
 await ev('document.querySelector(".rtc-ticket-button").click()');await sleep(200);const closed=await state('closed');assert(!closed.card.visible,'ticket must still close the card');
 await ev('document.querySelector(".rtc-ticket-button").click()');await sleep(1200);const reopened=await state('reopened');assert(reopened.card.visible,'ticket must reopen the card');assert(reopened.card.bottom<=1000,'reopened card must stay inside the viewport');
+// 模拟真实故障：卡片被推出视口下方（日志里出现过 top=1219、视口高 1032）
+await ev('(()=>{const el=document.querySelector(".rtc-card");el.style.left="292px";el.style.top="1400px";})()');await sleep(1800);const reanchored=await state('reanchored');assert(reanchored.card.visible,'off-screen card must stay rendered');assert(reanchored.card.top>=0&&reanchored.card.bottom<=1000,'watchdog must pull an off-screen card back into the viewport');
 assert.deepEqual(reopened.errors,[],'browser must have no runtime errors');assert.equal(errors.length,0,'CDP must report no uncaught exceptions');
 console.log('Browser regression passed');
 await send('Browser.close');

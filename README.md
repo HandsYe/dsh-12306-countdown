@@ -56,3 +56,10 @@ npm run check
 `console.error`，落到 `%USERPROFILE%\.dsh\logs\desktop-next.log`；最近 100 条同时留在
 `localStorage['dsh-12306-countdown:diagnostics:v1']` 和 `window.__rtcAudit`。
 卡片每秒有看门狗：宿主节点丢失或卡片树被清空会自动重建，渲染异常由 ErrorBoundary 兜底。
+
+## 卡片位置
+
+卡片位置保存在 `localStorage['dsh-12306-countdown:position:v1']`。每秒看门狗会实测卡片
+的 `getBoundingClientRect()`，一旦发现它跑出视口（例如宿主给祖先加了 `transform`，使
+`position:fixed` 的 `left/top` 与 rect 不在同一坐标系），就按实测偏移量把它校正回视口内并
+回写位置，因此卡片不会再"消失"在屏幕之外。

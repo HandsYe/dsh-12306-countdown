@@ -5,7 +5,7 @@ window.__ModuleLoader__.load({
     const { createRoot } = require('react-dom');
     const h = React.createElement;
     const PACKAGE_NAME = '@handsye/railway-holiday-countdown';
-    const VERSION = '1.2.0';
+    const VERSION = '1.2.1';
     const LOCALE_NS = 'railway-holiday-countdown';
     const STORAGE_KEY = 'dsh-12306-countdown:settings:v1';
     const POSITION_KEY = 'dsh-12306-countdown:position:v1';
@@ -157,6 +157,16 @@ window.__ModuleLoader__.load({
       const cardWidth = Math.min(size.width || 400, Math.max(0, width - 16)); const cardHeight = Math.min(size.height || 220, Math.max(0, height - 16));
       return { x: Math.max(8, Math.min(width - cardWidth - 8, Math.round(position.x))), y: Math.max(8, Math.min(height - cardHeight - 8, Math.round(position.y))) };
     }
+    function describeAncestors(node) {
+      const parts = []; let current = node.parentElement;
+      while (current && current.nodeType === 1 && parts.length < 6) {
+        const style = getComputedStyle(current); const rect = current.getBoundingClientRect();
+        const name = current.tagName.toLowerCase() + (current.id ? '#' + current.id : '');
+        parts.push(name + '[pos=' + style.position + ',tf=' + style.transform + ',r=' + Math.round(rect.top) + ']');
+        current = current.parentElement;
+      }
+      return parts.join(' > ');
+    }
     function loadPosition() {
       const saved = loadJSON(POSITION_KEY); if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) return saved;
       return clampPosition({ x: window.innerWidth - 424, y: window.innerHeight - 280 }, window.innerWidth, window.innerHeight);
@@ -170,6 +180,8 @@ window.__ModuleLoader__.load({
     let cardHost = null;
     let cardRoot = null;
     let lastRenderAt = 0;
+    let cardDragging = false;
+    let reanchorFn = null;
     const visibilityListeners = new Set();
 
     function audit(message) {
@@ -205,7 +217,11 @@ window.__ModuleLoader__.load({
     }
 
     function ensureCard() {
-      if (cardHost && !cardHost.isConnected) { audit('host detached from body'); cardHost = null; cardRoot = null; }
+      if (cardHost && !cardHost.isConnected) {
+        audit('host detached from body');
+        if (cardRoot) { try { cardRoot.unmount(); } catch (error) { /* 已卸载 */ } }
+        cardHost = null; cardRoot = null;
+      }
       [...document.querySelectorAll(HOST_SELECTOR)].forEach((node) => {
         if (node !== cardHost) { audit('removing stray host'); node.remove(); }
       });
@@ -255,18 +271,48 @@ window.__ModuleLoader__.load({
       React.useEffect(() => { const timer = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(timer); }, []);
       React.useLayoutEffect(() => { const card = cardRef.current; if (card) card.style.display = visible ? 'block' : 'none'; }, [visible]);
       React.useEffect(() => { if (!['saved', 'updated'].includes(notice)) return; const timer = setTimeout(() => setNotice(''), 1000); return () => clearTimeout(timer); }, [notice]);
+      // 用实测 rect 把卡片校正回视口内。不按窗口尺寸夹取 left/top：
+      // 宿主若给祖先加了 transform，position:fixed 会相对祖先，left/top 与
+      // getBoundingClientRect 不在同一坐标系，按窗口夹取会把卡片推出屏幕。
       const keepVisible = React.useCallback(() => {
-        const rect = cardRef.current?.getBoundingClientRect(); if (!rect) return;
-        const next = clampPosition(positionRef.current, window.innerWidth, window.innerHeight, rect);
-        if (next.x !== positionRef.current.x || next.y !== positionRef.current.y) { positionRef.current = next; setPosition(next); saveJSON(POSITION_KEY, next); }
+        if (cardDragging) return;
+        const card = cardRef.current; if (!card) return;
+        if (card.style.display === 'none') return;
+        const rect = card.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const margin = 8;
+        const vw = window.innerWidth || document.documentElement.clientWidth;
+        const vh = window.innerHeight || document.documentElement.clientHeight;
+        let dx = 0; let dy = 0;
+        if (rect.left < margin) dx = margin - rect.left;
+        if (rect.top < margin) dy = margin - rect.top;
+        if (rect.right > vw - margin) dx -= rect.right - (vw - margin);
+        if (rect.bottom > vh - margin) dy -= rect.bottom - (vh - margin);
+        if (!dx && !dy) return;
+        try {
+          // 以卡片自身 inline left/top 为基准叠加实测偏移：即使宿主祖先带
+          // transform 让 rect 与 left/top 不在同一坐标系，偏移量也能正确抵消。
+          const baseX = Number.parseFloat(card.style.left); const baseY = Number.parseFloat(card.style.top);
+          const nextX = Math.round((Number.isFinite(baseX) ? baseX : positionRef.current.x) + dx); const nextY = Math.round((Number.isFinite(baseY) ? baseY : positionRef.current.y) + dy);
+          audit('reanchor card by ' + Math.round(dx) + ',' + Math.round(dy) + ' rect=' + [rect.left, rect.top, rect.width, rect.height].map(Math.round).join(',') + ' style=' + Math.round(baseX) + ',' + Math.round(baseY) + ' viewport=' + vw + 'x' + vh + ' chain=' + describeAncestors(card));
+          card.style.left = nextX + 'px'; card.style.top = nextY + 'px';
+          const next = { x: nextX, y: nextY }; positionRef.current = next; setPosition(next); saveJSON(POSITION_KEY, next);
+        } catch (error) { audit('reanchor error: ' + String((error && error.message) || error)); }
       }, []);
       React.useEffect(() => {
-        window.addEventListener('resize', keepVisible); return () => window.removeEventListener('resize', keepVisible);
+        window.addEventListener('resize', keepVisible);
+        window.addEventListener('scroll', keepVisible, true);
+        return () => { window.removeEventListener('resize', keepVisible); window.removeEventListener('scroll', keepVisible, true); };
       }, [keepVisible]);
-      React.useLayoutEffect(() => { if (visible) keepVisible(); }, [visible, editing, keepVisible]);
+      React.useLayoutEffect(() => {
+        reanchorFn = keepVisible;
+        if (visible) keepVisible();
+        return () => { if (reanchorFn === keepVisible) reanchorFn = null; };
+      }, [visible, editing, position, keepVisible]);
       function dragStart(event) {
         if (event.button !== 0 || event.target.closest('button,input,textarea,.rtc-editor')) return;
         const rect = cardRef.current.getBoundingClientRect(); dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, left: rect.left, top: rect.top };
+        cardDragging = true;
         event.currentTarget.setPointerCapture(event.pointerId); event.preventDefault();
       }
       function dragMove(event) {
@@ -274,12 +320,13 @@ window.__ModuleLoader__.load({
         const next = clampPosition({ x: drag.left + event.clientX - drag.x, y: drag.top + event.clientY - drag.y }, window.innerWidth, window.innerHeight, cardRef.current.getBoundingClientRect());
         positionRef.current = next; setPosition(next);
       }
-      function dragEnd(event) { if (dragRef.current?.id === event.pointerId) { dragRef.current = null; saveJSON(POSITION_KEY, positionRef.current); } }
+      function dragEnd(event) { if (dragRef.current?.id === event.pointerId) { dragRef.current = null; cardDragging = false; saveJSON(POSITION_KEY, positionRef.current); } }
       function keyDown(event) {
         if (event.target !== event.currentTarget) return;
         const delta = { ArrowLeft: [-1,0], ArrowRight: [1,0], ArrowUp: [0,-1], ArrowDown: [0,1] }[event.key]; if (!delta) return;
         event.preventDefault(); const step = event.shiftKey ? 1 : 10;
         const next = clampPosition({ x: position.x + delta[0] * step, y: position.y + delta[1] * step }, window.innerWidth, window.innerHeight, cardRef.current.getBoundingClientRect());
+        positionRef.current = next; setPosition(next); saveJSON(POSITION_KEY, next);
       }
       async function updateOnline(applyImmediately = false) {
         const input = draftRef.current; const from = input.from.trim(); const to = input.to.trim(); const request = ++onlineRequestRef.current;
@@ -411,7 +458,7 @@ window.__ModuleLoader__.load({
           setTimeout(() => {
             const card = cardHost && cardHost.querySelector('.rtc-card');
             const rect = card && card.getBoundingClientRect();
-            audit('post-mount card=' + (rect ? [rect.left, rect.top, rect.width, rect.height].map(Math.round).join(',') : 'missing') + ' viewport=' + window.innerWidth + 'x' + window.innerHeight + ' scrollY=' + window.scrollY + ' flag=' + cardVisibleNow());
+            audit('post-mount card=' + (rect ? [rect.left, rect.top, rect.width, rect.height].map(Math.round).join(',') : 'missing') + ' viewport=' + window.innerWidth + 'x' + window.innerHeight + ' scrollY=' + window.scrollY + ' flag=' + cardVisibleNow() + ' chain=' + (card ? describeAncestors(card) : 'n/a'));
           }, 2000);
           const watchdog = setInterval(() => {
             if (!cardHost || !cardHost.isConnected || !cardRoot) { audit('watchdog: host lost'); ensureCard(); return; }
@@ -420,6 +467,7 @@ window.__ModuleLoader__.load({
             if (cardHost.dataset.rtcVisible !== String(want)) cardHost.dataset.rtcVisible = String(want);
             const card = cardHost.querySelector('.rtc-card');
             if (card && card.style.display !== (want ? 'block' : 'none')) { audit('watchdog: restored display'); card.style.display = want ? 'block' : 'none'; }
+            if (want && reanchorFn) reanchorFn();
           }, 1000);
           const bodyObserver = new MutationObserver((records) => {
             for (const record of records) for (const node of record.removedNodes) if (node === cardHost) audit('card host removed from body by host');
@@ -446,6 +494,8 @@ window.__ModuleLoader__.load({
             window.removeEventListener('unhandledrejection', onRejection);
             if (cardRoot) { try { cardRoot.unmount(); } catch (error) { /* 已卸载 */ } }
             cardRoot = null;
+            reanchorFn = null;
+            cardDragging = false;
             if (cardHost) cardHost.remove();
             cardHost = null;
             audit('overlay disposed');
