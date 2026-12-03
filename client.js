@@ -265,7 +265,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'rtc-head' },
           h('div', { className: 'rtc-logo', 'aria-hidden': true }, '票'),
           h('div', { className: 'rtc-heading' }, h('div', { className: 'rtc-title' }, text.title), h('div', { className: 'rtc-subtitle' }, snapshots.length ? snapshots.map((item) => item.holiday.name + ' ' + formatDate(item.holiday.start) + ' 至 ' + formatDate(item.holiday.end)).join('；') : text.empty)),
-          h('button', { className: 'rtc-button', type: 'button', onClick: () => { setDraft(settings); setNotice(''); setEditing(!editing); } }, text.settings)),
+          h('button', { className: 'rtc-button', type: 'button', onClick: (event) => { event.stopPropagation(); setDraft(settings); setNotice(''); setEditing(!editing); } }, text.settings)),
         snapshots.length ? h('div', null, snapshots.map((snapshot) => h('div', { className: 'rtc-holiday', key: snapshot.holiday.name + formatDate(snapshot.holiday.start) }, snapshots.length > 1 ? h('div', { className: 'rtc-meta' }, snapshot.holiday.name + ' · ' + formatDate(snapshot.holiday.start) + ' 至 ' + formatDate(snapshot.holiday.end)) : null, h('div', { className: 'rtc-list' }, snapshot.trips.map((trip) => {
           const duration = formatDuration(trip.remainingMs);
           return h('div', { className: 'rtc-trip', key: trip.kind },
