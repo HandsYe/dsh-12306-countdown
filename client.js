@@ -5,6 +5,7 @@ window.__ModuleLoader__.load({
     const { createRoot } = require('react-dom');
     const h = React.createElement;
     const PACKAGE_NAME = '@handsye/railway-holiday-countdown';
+    const VERSION = '1.2.0';
     const LOCALE_NS = 'railway-holiday-countdown';
     const STORAGE_KEY = 'dsh-12306-countdown:settings:v1';
     const POSITION_KEY = 'dsh-12306-countdown:position:v1';
@@ -25,6 +26,7 @@ window.__ModuleLoader__.load({
     };
     const styles = `
       .rtc-card{box-sizing:border-box;position:fixed;z-index:1000;width:min(400px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;padding:14px;border:1px solid var(--dsw-alias-border-l2);border-radius:16px;background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-elevation-prominent);color:var(--dsw-alias-label-primary);font-family:inherit;cursor:grab}
+      [data-rtc-overlay][data-rtc-visible="false"] > .rtc-card{display:none}
       .rtc-page{box-sizing:border-box;width:min(400px,100%);max-height:calc(100dvh - 100px);overflow:auto;padding:14px;border:1px solid var(--dsw-alias-border-l2);border-radius:16px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-family:inherit}
       .rtc-ticket-button{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:36px;min-width:36px;max-width:36px;flex:0 0 36px;height:36px;padding:0;border:0;border-radius:8px;background:transparent;color:#e5484d;font:inherit;font-size:16px;line-height:1;cursor:pointer}.rtc-ticket-button:hover{background:var(--dsw-alias-interactive-bg-hover)}.rtc-ticket-button:focus-visible{outline:2px solid var(--dsw-focus-ring-color);outline-offset:2px}
       .rtc-page-icon{color:#e5484d;font-size:16px;font-weight:400;line-height:1}
@@ -159,24 +161,100 @@ window.__ModuleLoader__.load({
       const saved = loadJSON(POSITION_KEY); if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) return saved;
       return clampPosition({ x: window.innerWidth - 424, y: window.innerHeight - 280 }, window.innerWidth, window.innerHeight);
     }
-    let cardVisible = false;
+    // ── 卡片宿主与可见性 ────────────────────────────────────────────────────
+    // 可见性只由 window 级标记和宿主的 data-rtc-visible 属性决定，不依赖 React 状态，
+    // 也不会因为宿主重渲染、热替换或异常卸载而丢失；每秒还有看门狗自愈。
+    const VISIBLE_KEY = '__railwayCountdownVisible';
+    const HOST_SELECTOR = '[data-rtc-overlay]';
+    const DIAGNOSTICS_KEY = STORAGE_KEY.replace(':settings:v1', ':diagnostics:v1');
+    let cardHost = null;
+    let cardRoot = null;
+    let lastRenderAt = 0;
     const visibilityListeners = new Set();
+
+    function audit(message) {
+      try {
+        const line = '[rtc] ' + new Date().toISOString() + ' ' + message;
+        const log = window.__rtcAudit || (window.__rtcAudit = []);
+        log.push(line);
+        if (log.length > 300) log.shift();
+        try { localStorage.setItem(DIAGNOSTICS_KEY, JSON.stringify(log.slice(-100))); } catch (error) { /* 存储不可用时忽略 */ }
+        console.error(line);
+      } catch (error) { /* 诊断不能影响功能 */ }
+    }
+
+    function cardVisibleNow() {
+      if (typeof window[VISIBLE_KEY] !== 'boolean') window[VISIBLE_KEY] = true;
+      return window[VISIBLE_KEY];
+    }
+
+    function applyVisibility() {
+      const flag = cardVisibleNow();
+      if (cardHost && cardHost.isConnected) {
+        cardHost.dataset.rtcVisible = flag ? 'true' : 'false';
+        const card = cardHost.querySelector('.rtc-card');
+        if (card) card.style.display = flag ? 'block' : 'none';
+      }
+      visibilityListeners.forEach((listener) => { try { listener(flag); } catch (error) { audit('listener failed: ' + error.message); } });
+    }
+
+    function renderCard() {
+      if (!cardRoot) return;
+      lastRenderAt = Date.now();
+      cardRoot.render(h(ErrorBoundary, null, h(CountdownCard)));
+    }
+
+    function ensureCard() {
+      if (cardHost && !cardHost.isConnected) { audit('host detached from body'); cardHost = null; cardRoot = null; }
+      [...document.querySelectorAll(HOST_SELECTOR)].forEach((node) => {
+        if (node !== cardHost) { audit('removing stray host'); node.remove(); }
+      });
+      if (!cardHost) {
+        cardHost = document.createElement('div');
+        cardHost.dataset.rtcOverlay = '';
+        document.body.appendChild(cardHost);
+        audit('host created (body children=' + document.body.children.length + ')');
+      }
+      if (!cardRoot) { cardRoot = createRoot(cardHost); audit('react root created'); renderCard(); }
+      else if (!cardHost.childElementCount && Date.now() - lastRenderAt > 2000) { audit('card tree empty, re-render'); renderCard(); }
+      applyVisibility();
+      return cardHost;
+    }
+
     function toggleCard() {
-      // 以真实 DOM 为准，避免宿主异常卸载后 cardVisible 残留 true，导致第一次点“票”只改状态却不显示。
-      cardVisible = !document.querySelector('[data-rtc-overlay] > .rtc-card');
-      visibilityListeners.forEach((listener) => listener());
+      const next = !cardVisibleNow();
+      window[VISIBLE_KEY] = next;
+      audit('toggle -> ' + next);
+      ensureCard();
+      applyVisibility();
+    }
+    class ErrorBoundary extends React.Component {
+      constructor(props) { super(props); this.state = { error: null }; this.retries = 0; }
+      static getDerivedStateFromError(error) { return { error }; }
+      componentDidCatch(error, info) {
+        audit('render crashed: ' + String((error && error.message) || error) + ' ' + String((info && info.componentStack) || '').slice(0, 600));
+        if (this.retries < 3) { this.retries += 1; setTimeout(() => { try { this.setState({ error: null }); } catch (error) { /* 已卸载 */ } }, 2000); }
+      }
+      render() {
+        if (!this.state.error) return this.props.children;
+        return h('section', { className: 'rtc-card', style: { left: 12, top: 12 } },
+          h('div', { className: 'rtc-logo' }, '票'),
+          h('div', { className: 'rtc-title' }, text.title),
+          h('div', { className: 'rtc-subtitle' }, '卡片渲染出错，已写入诊断日志，稍后自动重试。'));
+      }
     }
     function CountdownCard() {
       const [settings, setSettings] = React.useState(() => normalizeSettings(loadJSON(STORAGE_KEY)));
       const [draft, setDraft] = React.useState(settings); const [now, setNow] = React.useState(() => new Date());
-      const [visible, setVisible] = React.useState(cardVisible);
+      const [visible, setVisible] = React.useState(cardVisibleNow);
       const [editing, setEditing] = React.useState(false); const [notice, setNotice] = React.useState(''); const [position, setPosition] = React.useState(loadPosition);
       const [stations, setStations] = React.useState([]); const [updating, setUpdating] = React.useState(false);
       const [manual, setManual] = React.useState({ name: '', start: '', end: '' });
       React.useEffect(() => { let alive = true; fetchStations().then((list) => { if (alive) setStations(list); }).catch(() => {}); return () => { alive = false; }; }, []);
       const cardRef = React.useRef(null); const dragRef = React.useRef(null); const positionRef = React.useRef(position); const initialOnlineRef = React.useRef(false); const saleRequestRef = React.useRef(0); const onlineRequestRef = React.useRef(0); const draftRef = React.useRef(draft); positionRef.current = position; draftRef.current = draft;
-      React.useEffect(() => { const update = () => setVisible(cardVisible); visibilityListeners.add(update); return () => visibilityListeners.delete(update); }, []);
+      React.useEffect(() => { const update = (flag) => setVisible(typeof flag === 'boolean' ? flag : cardVisibleNow()); visibilityListeners.add(update); return () => visibilityListeners.delete(update); }, []);
       React.useEffect(() => { const timer = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(timer); }, []);
+      React.useLayoutEffect(() => { const card = cardRef.current; if (card) card.style.display = visible ? 'block' : 'none'; }, [visible]);
       React.useEffect(() => { if (!['saved', 'updated'].includes(notice)) return; const timer = setTimeout(() => setNotice(''), 1000); return () => clearTimeout(timer); }, [notice]);
       const keepVisible = React.useCallback(() => {
         const rect = cardRef.current?.getBoundingClientRect(); if (!rect) return;
@@ -261,7 +339,6 @@ window.__ModuleLoader__.load({
         return () => { clearTimeout(timer); clearInterval(refresh); saleRequestRef.current += 1; onlineRequestRef.current += 1; };
       }, [draft.from, draft.to]);
       const snapshots = getSnapshots(now, settings, true);
-      if (!visible) return null;
       const card = h('section', {
         ref: cardRef, className: 'rtc-card', style: { left: position.x, top: position.y }, tabIndex: 0, 'aria-label': text.title + '。' + text.drag,
         onClick: (event) => event.stopPropagation(), onPointerDown: dragStart, onPointerMove: dragMove, onPointerUp: dragEnd, onPointerCancel: dragEnd, onKeyDown: keyDown,
@@ -269,7 +346,16 @@ window.__ModuleLoader__.load({
         h('div', { className: 'rtc-head' },
           h('div', { className: 'rtc-logo', 'aria-hidden': true }, '票'),
           h('div', { className: 'rtc-heading' }, h('div', { className: 'rtc-title' }, text.title), h('div', { className: 'rtc-subtitle' }, snapshots.length ? snapshots.map((item) => item.holiday.name + ' ' + formatDate(item.holiday.start) + ' 至 ' + formatDate(item.holiday.end)).join('；') : text.empty)),
-          h('button', { className: 'rtc-button', type: 'button', onClick: (event) => { event.stopPropagation(); setDraft(settings); setNotice(''); setEditing(!editing); } }, text.settings)),
+          h('button', { className: 'rtc-button', type: 'button', onClick: (event) => {
+            event.stopPropagation();
+            setDraft(settings); setNotice(''); setEditing(!editing);
+            const before = cardRef.current && cardRef.current.getBoundingClientRect();
+            audit('settings click editing=' + !editing + ' rect=' + (before ? [before.left, before.top, before.height].map(Math.round).join(',') : 'no-card'));
+            setTimeout(() => {
+              const after = cardRef.current && cardRef.current.getBoundingClientRect();
+              audit('settings settled rect=' + (after ? [after.left, after.top, after.height].map(Math.round).join(',') : 'no-card') + ' display=' + (cardRef.current ? getComputedStyle(cardRef.current).display : 'n/a') + ' flag=' + cardVisibleNow());
+            }, 600);
+          } }, text.settings)),
         snapshots.length ? h('div', null, snapshots.map((snapshot) => h('div', { className: 'rtc-holiday', key: snapshot.holiday.name + formatDate(snapshot.holiday.start) }, snapshots.length > 1 ? h('div', { className: 'rtc-meta' }, snapshot.holiday.name + ' · ' + formatDate(snapshot.holiday.start) + ' 至 ' + formatDate(snapshot.holiday.end)) : null, h('div', { className: 'rtc-list' }, snapshot.trips.map((trip) => {
           const duration = formatDuration(trip.remainingMs);
           return h('div', { className: 'rtc-trip', key: trip.kind },
@@ -301,8 +387,8 @@ window.__ModuleLoader__.load({
     // 锁屏插件未安装时，由本插件自己在底部渲染"票"。锁屏插件出现后它会通过
     // __dshTicketToggle 接管，本按钮随之卸载，避免重复。
     function FallbackTicket() {
-      const [visible, setVisible] = React.useState(cardVisible);
-      React.useEffect(() => { const update = () => setVisible(cardVisible); visibilityListeners.add(update); return () => visibilityListeners.delete(update); }, []);
+      const [visible, setVisible] = React.useState(cardVisibleNow);
+      React.useEffect(() => { const update = (flag) => setVisible(typeof flag === 'boolean' ? flag : cardVisibleNow()); visibilityListeners.add(update); return () => visibilityListeners.delete(update); }, []);
       return h('button', { className: 'rtc-ticket-button', type: 'button', title: text.title, 'aria-label': text.title, 'aria-pressed': visible, onClick: toggleCard }, '票');
     }
     function RemoteControlMoreItem({ onDismiss }) {
@@ -321,12 +407,45 @@ window.__ModuleLoader__.load({
         // 卡片由插件长期 effect 持有独立 React root，不注册 shell.overlay：
         // 这样 DSH 插槽的重渲染、焦点变化或卸载都不会带走卡片。
         ctx.effect(() => {
-          const host = document.createElement('div');
-          host.dataset.rtcOverlay = '';
-          document.body.appendChild(host);
-          const root = createRoot(host);
-          root.render(h(CountdownCard));
-          return () => { root.unmount(); host.remove(); };
+          ensureCard();
+          audit('client ' + VERSION + ' mounted visible=' + cardVisibleNow() + ' bodyChildren=' + document.body.children.length + ' bodyTransform=' + getComputedStyle(document.body).transform);
+          const watchdog = setInterval(() => {
+            if (!cardHost || !cardHost.isConnected || !cardRoot) { audit('watchdog: host lost'); ensureCard(); return; }
+            if (!cardHost.childElementCount && Date.now() - lastRenderAt > 2000) { audit('watchdog: card tree empty'); ensureCard(); return; }
+            const want = cardVisibleNow();
+            if (cardHost.dataset.rtcVisible !== String(want)) cardHost.dataset.rtcVisible = String(want);
+            const card = cardHost.querySelector('.rtc-card');
+            if (card && card.style.display !== (want ? 'block' : 'none')) { audit('watchdog: restored display'); card.style.display = want ? 'block' : 'none'; }
+          }, 1000);
+          const bodyObserver = new MutationObserver((records) => {
+            for (const record of records) for (const node of record.removedNodes) if (node === cardHost) audit('card host removed from body by host');
+          });
+          bodyObserver.observe(document.body, { childList: true });
+          const hostObserver = new MutationObserver((records) => {
+            for (const record of records) {
+              if (record.type !== 'attributes' || !cardHost) continue;
+              if (record.attributeName === 'inert') audit('card host inert=' + cardHost.hasAttribute('inert'));
+              else if (record.attributeName === 'style') audit('card host style changed to ' + cardHost.getAttribute('style'));
+              else if (record.attributeName === 'class') audit('card host class changed to ' + cardHost.className);
+            }
+          });
+          hostObserver.observe(cardHost, { attributes: true, attributeFilter: ['inert', 'style', 'class'] });
+          const onError = (event) => audit('window error: ' + String(event.message || (event.error && event.error.message) || event.error));
+          const onRejection = (event) => audit('unhandled rejection: ' + String((event.reason && event.reason.message) || event.reason));
+          window.addEventListener('error', onError);
+          window.addEventListener('unhandledrejection', onRejection);
+          return () => {
+            clearInterval(watchdog);
+            bodyObserver.disconnect();
+            hostObserver.disconnect();
+            window.removeEventListener('error', onError);
+            window.removeEventListener('unhandledrejection', onRejection);
+            if (cardRoot) { try { cardRoot.unmount(); } catch (error) { /* 已卸载 */ } }
+            cardRoot = null;
+            if (cardHost) cardHost.remove();
+            cardHost = null;
+            audit('overlay disposed');
+          };
         }, 'railway-holiday-countdown: overlay');
         // 与锁屏插件握手：它若存在则渲染"票"并调用 toggleCard；探测超时未接管时，
         // 本插件自己注册一个兜底"票"，锁屏插件随后出现则卸载兜底，避免出现两个。
@@ -344,7 +463,8 @@ window.__ModuleLoader__.load({
           handshake();
           const timer = setInterval(() => { handshake(); }, 1000);
           const fallbackTimer = setTimeout(() => { if (!handshake()) installFallback(); }, 1500);
-          return () => { clearInterval(timer); clearTimeout(fallbackTimer); uninstallFallback(); if (typeof window.__dshTicketToggle === 'function') window.__dshTicketToggle(null); };
+          // 不注销 __dshTicketToggle：否则清理瞬间“票”按钮会整块消失，点了没有任何反应。
+          return () => { clearInterval(timer); clearTimeout(fallbackTimer); uninstallFallback(); };
         }, 'railway-holiday-countdown: ticket toggle');
         ctx.slots.inject('sidebar.panellist.actions', () => ctx.slots.register({
           name: 'sidebar.panellist.actions', id: 'railway-remote-control', locale: LOCALE_NS,

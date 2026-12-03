@@ -7,7 +7,7 @@ const manifest = require('../package.json');
 let definition;
 const context = { window: { __ModuleLoader__: { load(value) { definition = value; } } }, console, setInterval, clearInterval, setTimeout, clearTimeout };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'client.js'), 'utf8'), context);
-const pluginModule = definition.factory((id) => id === 'react-dom' ? { createPortal() {} } : { createElement() {} });
+const pluginModule = definition.factory((id) => id === 'react-dom' ? { createPortal() {}, createRoot() { return { render() {}, unmount() {} }; } } : { Component: class {}, createElement() {} });
 assert.equal(definition.id, manifest.name);
 assert.equal(pluginModule.name, manifest.name);
 assert.deepEqual([...pluginModule.inject], ['slots', 'locale']);
