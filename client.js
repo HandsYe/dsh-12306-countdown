@@ -5,10 +5,11 @@ window.__ModuleLoader__.load({
     const { createRoot } = require('react-dom');
     const h = React.createElement;
     const PACKAGE_NAME = '@handsye/railway-holiday-countdown';
-    const VERSION = '1.2.2';
+    const VERSION = '1.2.3';
     const LOCALE_NS = 'railway-holiday-countdown';
     const STORAGE_KEY = 'dsh-12306-countdown:settings:v1';
     const POSITION_KEY = 'dsh-12306-countdown:position:v1';
+    const VISIBLE_STORAGE_KEY = 'dsh-12306-countdown:visible:v1';
     const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
     const STATION_URL = 'https://kyfw.12306.cn/otn/resources/js/framework/station_name.js';
     const SALE_TIMES_URL = 'https://www.12306.cn/index/otn/index12306/queryAllCacheSaleTime';
@@ -197,7 +198,10 @@ window.__ModuleLoader__.load({
 
     function cardVisibleNow() {
       // 默认收起：只有点侧栏的“票”才显示卡片，避免它一开机就压住界面。
-      if (typeof window[VISIBLE_KEY] !== 'boolean') window[VISIBLE_KEY] = false;
+      if (typeof window[VISIBLE_KEY] !== 'boolean') {
+        const saved = loadJSON(VISIBLE_STORAGE_KEY);
+        window[VISIBLE_KEY] = saved === true;
+      }
       return window[VISIBLE_KEY];
     }
 
@@ -261,6 +265,7 @@ window.__ModuleLoader__.load({
     function toggleCard() {
       const next = !cardVisibleNow();
       window[VISIBLE_KEY] = next;
+      saveJSON(VISIBLE_STORAGE_KEY, next);
       audit('toggle -> ' + next);
       ensureCard();
       applyVisibility();
