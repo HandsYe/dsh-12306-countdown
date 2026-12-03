@@ -5,7 +5,7 @@ window.__ModuleLoader__.load({
     const { createRoot } = require('react-dom');
     const h = React.createElement;
     const PACKAGE_NAME = '@handsye/railway-holiday-countdown';
-    const VERSION = '1.2.3';
+    const VERSION = '1.2.4';
     const LOCALE_NS = 'railway-holiday-countdown';
     const STORAGE_KEY = 'dsh-12306-countdown:settings:v1';
     const POSITION_KEY = 'dsh-12306-countdown:position:v1';
@@ -26,7 +26,8 @@ window.__ModuleLoader__.load({
       drag: '拖动卡片，或聚焦后使用方向键移动', days: '天',
     };
     const styles = `
-      .rtc-card{box-sizing:border-box;position:fixed;z-index:1000;width:min(400px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;padding:14px;border:1px solid var(--dsw-alias-border-l2);border-radius:16px;background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-elevation-prominent);color:var(--dsw-alias-label-primary);font-family:inherit;cursor:grab}
+      [data-rtc-overlay]{position:fixed;top:0;left:0;width:0;height:0;overflow:visible;z-index:1000;pointer-events:none}
+      .rtc-card{pointer-events:auto;box-sizing:border-box;position:fixed;z-index:1000;width:min(400px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;padding:14px;border:1px solid var(--dsw-alias-border-l2);border-radius:16px;background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-elevation-prominent);color:var(--dsw-alias-label-primary);font-family:inherit;cursor:grab}
       [data-rtc-overlay][data-rtc-visible="false"] > .rtc-card{display:none}
       .rtc-page{box-sizing:border-box;width:min(400px,100%);max-height:calc(100dvh - 100px);overflow:auto;padding:14px;border:1px solid var(--dsw-alias-border-l2);border-radius:16px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-family:inherit}
       .rtc-ticket-button{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:36px;min-width:36px;max-width:36px;flex:0 0 36px;height:36px;padding:0;border:0;border-radius:8px;background:transparent;color:#e5484d;font:inherit;font-size:16px;line-height:1;cursor:pointer}.rtc-ticket-button:hover{background:var(--dsw-alias-interactive-bg-hover)}.rtc-ticket-button:focus-visible{outline:2px solid var(--dsw-focus-ring-color);outline-offset:2px}
@@ -223,7 +224,21 @@ window.__ModuleLoader__.load({
         + ' appRect=' + measure(first)
         + ' scrollY=' + Math.round(window.scrollY)
         + ' docH=' + document.documentElement.scrollHeight
-        + ' fontPx=' + getComputedStyle(document.documentElement).fontSize;
+        + ' clientW=' + document.documentElement.clientWidth
+        + ' card=' + (cardHost && cardHost.querySelector('.rtc-card') ? getComputedStyle(cardHost.querySelector('.rtc-card')).position + '/' + measure(cardHost.querySelector('.rtc-card')) : 'none')
+        + ' host=' + measure(cardHost)
+        + ' fontPx=' + getComputedStyle(document.documentElement).fontSize
+        + ' below=' + (() => {
+          const found = [];
+          for (const node of document.querySelectorAll('body *')) {
+            const r = node.getBoundingClientRect();
+            if (r.height <= 0 || r.bottom <= window.innerHeight + 1) continue;
+            const name = (node.tagName || 'node').toLowerCase() + '.' + String(node.className || '').split(' ')[0];
+            found.push(name + ':' + getComputedStyle(node).position + '@' + Math.round(r.top) + '-' + Math.round(r.bottom));
+            if (found.length >= 3) break;
+          }
+          return found.length ? found.join('|') : 'none';
+        })();
     }
 
     function applyVisibility() {
