@@ -220,7 +220,6 @@ window.__ModuleLoader__.load({
       applyVisibility();
       return cardHost;
     }
-
     function toggleCard() {
       const next = !cardVisibleNow();
       window[VISIBLE_KEY] = next;
@@ -409,6 +408,11 @@ window.__ModuleLoader__.load({
         ctx.effect(() => {
           ensureCard();
           audit('client ' + VERSION + ' mounted visible=' + cardVisibleNow() + ' bodyChildren=' + document.body.children.length + ' bodyTransform=' + getComputedStyle(document.body).transform);
+          setTimeout(() => {
+            const card = cardHost && cardHost.querySelector('.rtc-card');
+            const rect = card && card.getBoundingClientRect();
+            audit('post-mount card=' + (rect ? [rect.left, rect.top, rect.width, rect.height].map(Math.round).join(',') : 'missing') + ' viewport=' + window.innerWidth + 'x' + window.innerHeight + ' scrollY=' + window.scrollY + ' flag=' + cardVisibleNow());
+          }, 2000);
           const watchdog = setInterval(() => {
             if (!cardHost || !cardHost.isConnected || !cardRoot) { audit('watchdog: host lost'); ensureCard(); return; }
             if (!cardHost.childElementCount && Date.now() - lastRenderAt > 2000) { audit('watchdog: card tree empty'); ensureCard(); return; }

@@ -49,3 +49,10 @@ npm run check
 ```
 
 测试覆盖前后 5 天边界、15 天预售计算、去返程、起售状态、非法日期、倒计时格式与窗口位置。
+
+## 诊断日志
+
+卡片挂载、显示/隐藏、打开设置、宿主节点被移除或惰性化等生命周期都会以 `[rtc]` 前缀写入
+`console.error`，落到 `%USERPROFILE%\.dsh\logs\desktop-next.log`；最近 100 条同时留在
+`localStorage['dsh-12306-countdown:diagnostics:v1']` 和 `window.__rtcAudit`。
+卡片每秒有看门狗：宿主节点丢失或卡片树被清空会自动重建，渲染异常由 ErrorBoundary 兜底。
