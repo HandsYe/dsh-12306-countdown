@@ -5,7 +5,7 @@ window.__ModuleLoader__.load({
     const { createRoot } = require('react-dom');
     const h = React.createElement;
     const PACKAGE_NAME = '@handsye/railway-holiday-countdown';
-    const VERSION = '1.2.1';
+    const VERSION = '1.2.2';
     const LOCALE_NS = 'railway-holiday-countdown';
     const STORAGE_KEY = 'dsh-12306-countdown:settings:v1';
     const POSITION_KEY = 'dsh-12306-countdown:position:v1';
@@ -453,6 +453,9 @@ window.__ModuleLoader__.load({
         // 卡片由插件长期 effect 持有独立 React root，不注册 shell.overlay：
         // 这样 DSH 插槽的重渲染、焦点变化或卸载都不会带走卡片。
         ctx.effect(() => {
+          // 插件重新加载（热更新/重开窗口）时恢复显示：卡片是为了被看见而存在的，
+          // 若上一轮被"票"收起，重载后应当重新出现，否则用户会以为它消失了。
+          if (window[VISIBLE_KEY] !== true) { window[VISIBLE_KEY] = true; audit('visibility reset to true on mount'); }
           ensureCard();
           audit('client ' + VERSION + ' mounted visible=' + cardVisibleNow() + ' bodyChildren=' + document.body.children.length + ' bodyTransform=' + getComputedStyle(document.body).transform);
           setTimeout(() => {
