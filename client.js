@@ -2,7 +2,7 @@ window.__ModuleLoader__.load({
   id: '@handsye/railway-holiday-countdown',
   factory(require) {
     const React = require('react');
-    const { createPortal } = require('react-dom');
+    const { createRoot } = require('react-dom');
     const h = React.createElement;
     const PACKAGE_NAME = '@handsye/railway-holiday-countdown';
     const LOCALE_NS = 'railway-holiday-countdown';
@@ -161,7 +161,11 @@ window.__ModuleLoader__.load({
     }
     let cardVisible = false;
     const visibilityListeners = new Set();
-    function toggleCard() { cardVisible = !cardVisible; visibilityListeners.forEach((listener) => listener()); }
+    function toggleCard() {
+      // 以真实 DOM 为准，避免宿主异常卸载后 cardVisible 残留 true，导致第一次点“票”只改状态却不显示。
+      cardVisible = !document.querySelector('[data-rtc-overlay] > .rtc-card');
+      visibilityListeners.forEach((listener) => listener());
+    }
     function CountdownCard() {
       const [settings, setSettings] = React.useState(() => normalizeSettings(loadJSON(STORAGE_KEY)));
       const [draft, setDraft] = React.useState(settings); const [now, setNow] = React.useState(() => new Date());
@@ -292,7 +296,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'rtc-actions' }, h('button', { className: 'rtc-button', type: 'button', onClick: () => setEditing(false) }, text.cancel), h('button', { className: 'rtc-button rtc-primary', type: 'submit' }, text.save))) : null,
         notice ? h('div', { className: 'rtc-notice' + (!['saved', 'updated'].includes(notice) ? ' rtc-error' : ''), role: !['saved', 'updated'].includes(notice) ? 'alert' : 'status' }, text[notice]) : null,
       );
-      return createPortal(card, document.body);
+      return card;
     }
     // 锁屏插件未安装时，由本插件自己在底部渲染"票"。锁屏插件出现后它会通过
     // __dshTicketToggle 接管，本按钮随之卸载，避免重复。
@@ -314,6 +318,16 @@ window.__ModuleLoader__.load({
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(LOCALE_NS, { zh: text, en: text }), 'railway-holiday-countdown: dictionaries');
         ctx.effect(() => { const style = document.createElement('style'); style.dataset.plugin = PACKAGE_NAME; style.textContent = styles + '\n.rtc-more-item{box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:8px 12px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;text-align:left;cursor:pointer}.rtc-more-item:hover{background:var(--dsw-alias-interactive-bg-hover)}'; document.head.appendChild(style); return () => style.remove(); }, 'railway-holiday-countdown: styles');
+        // 卡片由插件长期 effect 持有独立 React root，不注册 shell.overlay：
+        // 这样 DSH 插槽的重渲染、焦点变化或卸载都不会带走卡片。
+        ctx.effect(() => {
+          const host = document.createElement('div');
+          host.dataset.rtcOverlay = '';
+          document.body.appendChild(host);
+          const root = createRoot(host);
+          root.render(h(CountdownCard));
+          return () => { root.unmount(); host.remove(); };
+        }, 'railway-holiday-countdown: overlay');
         // 与锁屏插件握手：它若存在则渲染"票"并调用 toggleCard；探测超时未接管时，
         // 本插件自己注册一个兜底"票"，锁屏插件随后出现则卸载兜底，避免出现两个。
         ctx.effect(() => {
@@ -335,9 +349,6 @@ window.__ModuleLoader__.load({
         ctx.slots.inject('sidebar.panellist.actions', () => ctx.slots.register({
           name: 'sidebar.panellist.actions', id: 'railway-remote-control', locale: LOCALE_NS,
         }, RemoteControlMoreItem));
-        ctx.slots.inject('shell.overlay', () => ctx.slots.register({
-          name: 'shell.overlay', id: 'railway-holiday-countdown', locale: LOCALE_NS,
-        }, CountdownCard));
       },
       _test: { parseDate, parseHolidays, normalizeSettings, getSnapshot, getSnapshots, formatDuration, clampPosition, parseStations, selectSaleTime, parseHolidayPayload, parseSecondaryHolidayPayload, validateHolidaySources, mergeHolidays },
     };
