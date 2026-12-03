@@ -1,6 +1,6 @@
 {
   "name": "@handsye/railway-holiday-countdown",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "12306 holiday ticket-sale countdown with station sale times, verified holidays and manual entries.",
   "license": "MIT",
   "author": "HandsYe",

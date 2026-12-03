@@ -196,8 +196,30 @@ window.__ModuleLoader__.load({
     }
 
     function cardVisibleNow() {
-      if (typeof window[VISIBLE_KEY] !== 'boolean') window[VISIBLE_KEY] = true;
+      // 默认收起：只有点侧栏的“票”才显示卡片，避免它一开机就压住界面。
+      if (typeof window[VISIBLE_KEY] !== 'boolean') window[VISIBLE_KEY] = false;
       return window[VISIBLE_KEY];
+    }
+
+    // 点“票”时用户反馈 DSH 页面会缩小放大，这里在点击前后采样那些能造成“缩放”观感的量，
+    // 以便判断是真 zoom（dpr/visualViewport/zoom 变化）还是布局重排（宽度/侧栏/滚动）。
+    function layoutMetrics() {
+      const view = window.visualViewport;
+      const root = document.getElementById('root');
+      const first = root && root.firstElementChild;
+      const measure = (node) => { const r = node && node.getBoundingClientRect(); return r ? [r.left, r.top, r.width, r.height].map((value) => Math.round(value)).join(',') : 'n/a'; };
+      return 'viewport=' + window.innerWidth + 'x' + window.innerHeight
+        + ' dpr=' + (window.devicePixelRatio || 0).toFixed(3)
+        + ' vv=' + (view ? view.width.toFixed(1) + 'x' + view.height.toFixed(1) + '@' + view.scale.toFixed(3) : 'n/a')
+        + ' zoomHtml=' + (document.documentElement.style.zoom || 'none')
+        + ' zoomBody=' + (getComputedStyle(document.body).zoom || 'normal')
+        + ' tfBody=' + getComputedStyle(document.body).transform
+        + ' tfRoot=' + (root ? getComputedStyle(root).transform : 'n/a')
+        + ' rootRect=' + measure(root)
+        + ' appRect=' + measure(first)
+        + ' scrollY=' + Math.round(window.scrollY)
+        + ' docH=' + document.documentElement.scrollHeight
+        + ' fontPx=' + getComputedStyle(document.documentElement).fontSize;
     }
 
     function applyVisibility() {
@@ -453,9 +475,7 @@ window.__ModuleLoader__.load({
         // 卡片由插件长期 effect 持有独立 React root，不注册 shell.overlay：
         // 这样 DSH 插槽的重渲染、焦点变化或卸载都不会带走卡片。
         ctx.effect(() => {
-          // 插件重新加载（热更新/重开窗口）时恢复显示：卡片是为了被看见而存在的，
-          // 若上一轮被"票"收起，重载后应当重新出现，否则用户会以为它消失了。
-          if (window[VISIBLE_KEY] !== true) { window[VISIBLE_KEY] = true; audit('visibility reset to true on mount'); }
+          // 卡片默认收起，由侧栏“票”按钮控制显隐；重载后也沿用上一轮的状态。
           ensureCard();
           audit('client ' + VERSION + ' mounted visible=' + cardVisibleNow() + ' bodyChildren=' + document.body.children.length + ' bodyTransform=' + getComputedStyle(document.body).transform);
           setTimeout(() => {
@@ -485,6 +505,14 @@ window.__ModuleLoader__.load({
             }
           });
           hostObserver.observe(cardHost, { attributes: true, attributeFilter: ['inert', 'style', 'class'] });
+          const onTicketPointerDown = (event) => {
+            const target = event.target instanceof Element ? event.target : null;
+            if (!target || !target.closest('.rtc-ticket-button, [aria-label="假期抢票倒计时"], [aria-label="Railway ticket countdown"]')) return;
+            audit('ticket click before ' + layoutMetrics());
+            setTimeout(() => audit('ticket click +150ms ' + layoutMetrics()), 150);
+            setTimeout(() => audit('ticket click +900ms ' + layoutMetrics()), 900);
+          };
+          document.addEventListener('pointerdown', onTicketPointerDown, true);
           const onError = (event) => audit('window error: ' + String(event.message || (event.error && event.error.message) || event.error));
           const onRejection = (event) => audit('unhandled rejection: ' + String((event.reason && event.reason.message) || event.reason));
           window.addEventListener('error', onError);
@@ -493,6 +521,7 @@ window.__ModuleLoader__.load({
             clearInterval(watchdog);
             bodyObserver.disconnect();
             hostObserver.disconnect();
+            document.removeEventListener('pointerdown', onTicketPointerDown, true);
             window.removeEventListener('error', onError);
             window.removeEventListener('unhandledrejection', onRejection);
             if (cardRoot) { try { cardRoot.unmount(); } catch (error) { /* 已卸载 */ } }
@@ -512,10 +541,15 @@ window.__ModuleLoader__.load({
           const installFallback = () => { if (fallbackDispose) return; fallbackDispose = ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
             name: 'sidebar.footer.action', id: 'railway-holiday-countdown', order: 5, locale: LOCALE_NS,
           }, FallbackTicket)); };
+          let lastBind = 0;
           const handshake = () => {
-            const hosted = typeof window.__dshTicketToggle === 'function';
-            if (hosted) { window.__dshTicketToggle(toggleCard); uninstallFallback(); return true; }
-            return false;
+            if (typeof window.__dshTicketToggle !== 'function') return false;
+            // 重复注册会让锁屏按钮每秒重渲染一次；按钮已经渲染出来且刚绑定过时就跳过。
+            const rendered = document.querySelector('[aria-label="假期抢票倒计时"], [aria-label="Railway ticket countdown"]');
+            const now = Date.now();
+            if (!rendered || now - lastBind > 5000) { lastBind = now; window.__dshTicketToggle(toggleCard); }
+            uninstallFallback();
+            return true;
           };
           handshake();
           const timer = setInterval(() => { handshake(); }, 1000);
