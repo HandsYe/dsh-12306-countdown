@@ -5,7 +5,7 @@ window.__ModuleLoader__.load({
     const { createRoot } = require('react-dom');
     const h = React.createElement;
     const PACKAGE_NAME = '@handsye/railway-holiday-countdown';
-    const VERSION = '1.3.0';
+    const VERSION = '1.4.0';
     const LOCALE_NS = 'railway-holiday-countdown';
     const STORAGE_KEY = 'dsh-12306-countdown:settings:v1';
     const POSITION_KEY = 'dsh-12306-countdown:position:v1';
@@ -19,7 +19,7 @@ window.__ModuleLoader__.load({
     const text = {
       title: '假期抢票倒计时', outbound: '去程', returning: '返程', onSale: '已起售', saleAt: '起售', travelAt: '乘车',
       settings: '设置', from: '始发站', to: '到达站', route: '行程', saleTime: '车站起售时间', holidays: '假期安排', outboundDaysBefore: '去程提前天数', returnDaysBefore: '返程提前天数', update: '联网更新', updating: '更新中…', manualName: '手动添加假期', add: '添加',
-      holidaysHelp: '每行一个：名称|开始日期|结束日期；单日假期可省略结束日期。', ticketOptIn: '抢票假期', ticketOptInHelp: '勾选需要抢票的假期；取消勾选后不再显示该假期的去程和返程倒计时，联网更新也会保留选择。', ticketEnabled: '抢票', ticketDisabled: '不抢票',
+      holidaysHelp: '勾选需要抢票的假期；取消后不显示去程和返程倒计时，联网更新会保留选择。点击 × 可删除假期。', ticketEnabled: '抢票', ticketDisabled: '不抢票', remove: '删除', emptyHolidayList: '暂无假期，请在下方手动添加。',
       save: '保存', cancel: '取消', saved: '设置已保存', saveFailed: '已生效，但无法持久保存', updated: '车站、起售时间和假期已更新', updateFailed: '联网更新失败，已保留原设置', stationInvalid: '请填写始发站和到达站。',
       invalid: '请检查时间和假期格式，结束日期不能早于开始日期。', holidayConflict: '两个假期来源不一致，已保留原设置，请按官方公告手动核对。',
       official: '预售期按 15 天（含乘车日）计算；起售时间来自 12306；第三方假期双来源交叉校验，最终以国务院公告为准。', empty: '暂无可用假期，请打开设置手动添加或等待联网更新。', emptyDisabled: '当前假期均无需抢票，可在设置中重新开启。', stationUnknown: '请选择车站列表中存在的始发站和到达站。', updatePartial: '部分数据已更新，其余来源暂不可用；已保留可用数据。',
@@ -49,7 +49,7 @@ window.__ModuleLoader__.load({
       .rtc-editor{margin-top:12px;padding-top:12px;border-top:1px solid var(--dsw-alias-border-l1);cursor:default}.rtc-label{display:block;margin:9px 0 5px;font-size:12px;color:var(--dsw-alias-label-secondary)}
       .rtc-input{padding:6px 8px;font-size:12px;min-width:0}.rtc-stations{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rtc-stations .rtc-input{width:100%}.rtc-manual{display:grid;grid-template-columns:1fr 110px 110px auto;gap:6px;align-items:end}.rtc-manual .rtc-input{width:100%}.rtc-button:disabled{opacity:.6;cursor:wait}.rtc-textarea{display:block;width:100%;min-height:96px;resize:vertical;padding:8px;font-size:12px;line-height:1.6}
       .rtc-help{font-size:10px;color:var(--dsw-alias-label-secondary);line-height:1.5;margin-top:5px}.rtc-foot a{color:inherit}.rtc-empty{font-size:13px;line-height:1.7;margin-top:14px}.rtc-holiday+.rtc-holiday{margin-top:12px}.rtc-meta{font-size:10px;color:var(--dsw-alias-label-secondary);margin-top:8px;line-height:1.5}.rtc-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}.rtc-notice{font-size:11px;color:var(--dsw-alias-state-success-primary);margin-top:8px}.rtc-error{color:var(--dsw-alias-state-error-primary)}
-      .rtc-holiday-options{display:grid;gap:6px;max-height:180px;overflow:auto}.rtc-holiday-option{display:flex;align-items:center;gap:7px;padding:7px 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-2);cursor:pointer;font-size:12px}.rtc-holiday-option input{margin:0;accent-color:#e5484d}.rtc-holiday-option-name{font-weight:600}.rtc-holiday-option-date{margin-left:auto;color:var(--dsw-alias-label-secondary);font-size:10px}.rtc-holiday-option-state{color:var(--dsw-alias-label-secondary);font-size:10px;flex:none}.rtc-holiday-option-disabled{opacity:.55}
+      .rtc-holiday-options{display:grid;gap:6px;max-height:180px;overflow:auto}.rtc-holiday-option{display:flex;align-items:center;gap:7px;padding:7px 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-2);font-size:12px}.rtc-holiday-remove{flex:none;width:22px;height:22px;padding:0;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:16px;line-height:1;cursor:pointer}.rtc-holiday-remove:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-state-error-primary)}.rtc-holiday-option input{margin:0;accent-color:#e5484d}.rtc-holiday-option-name{font-weight:600}.rtc-holiday-option-date{margin-left:auto;color:var(--dsw-alias-label-secondary);font-size:10px}.rtc-holiday-option-state{color:var(--dsw-alias-label-secondary);font-size:10px;flex:none}.rtc-holiday-option-disabled{opacity:.55}
       @media(max-width:420px){.rtc-card{padding:12px}.rtc-count{font-size:20px}}
     `;
     function pad(value) { return String(value).padStart(2, '0'); }
@@ -415,6 +415,10 @@ window.__ModuleLoader__.load({
         setDraft((current) => { const disabled = new Set(current.disabledHolidays || []); if (disabled.has(key)) disabled.delete(key); else disabled.add(key); return { ...current, disabledHolidays: [...disabled] }; });
         setNotice('');
       }
+      function removeHoliday(index) {
+        setDraft((current) => { const holidays = parseHolidays(current.holidaysText) || []; const removed = holidays[index]; if (!removed) return current; const key = holidayKey(removed); holidays.splice(index, 1); return { ...current, holidaysText: serializeHolidays(holidays), disabledHolidays: (current.disabledHolidays || []).filter((item) => item !== key) }; });
+        setNotice('');
+      }
       function addManual() {
         const line = manual.name.trim() + '|' + manual.start + '|' + (manual.end || manual.start);
         if (!parseHolidays(line)?.length) { setNotice('invalid'); return; }
@@ -472,15 +476,13 @@ window.__ModuleLoader__.load({
           h('label', { className: 'rtc-label', htmlFor: 'rtc-return-days-before' }, text.returnDaysBefore),
           h('input', { id: 'rtc-return-days-before', className: 'rtc-input', type: 'number', min: 0, max: 365, step: 1, value: draft.returnDaysBefore, onChange: (event) => setDraft({ ...draft, returnDaysBefore: event.target.value === '' ? '' : Number(event.target.value) }) }),
           h('div', { className: 'rtc-help' }, '返程乘车日 = 假期最后一日 − 提前天数；填 0 表示假期最后一日。'),
-          h('div', { className: 'rtc-label' }, text.ticketOptIn),
-          h('div', { className: 'rtc-holiday-options' }, draftHolidays.map((holiday, index) => { const key = holidayKey(holiday); const enabled = !draftDisabled.has(key); return h('label', { className: 'rtc-holiday-option' + (enabled ? '' : ' rtc-holiday-option-disabled'), key: key + index },
+          h('div', { className: 'rtc-label' }, text.holidays),
+          h('div', { className: 'rtc-holiday-options' }, draftHolidays.length ? draftHolidays.map((holiday, index) => { const key = holidayKey(holiday); const enabled = !draftDisabled.has(key); return h('div', { className: 'rtc-holiday-option' + (enabled ? '' : ' rtc-holiday-option-disabled'), key: key + index },
             h('input', { type: 'checkbox', checked: enabled, 'aria-label': holiday.name + text.ticketEnabled, onChange: () => toggleHoliday(holiday) }),
             h('span', { className: 'rtc-holiday-option-name' }, holiday.name),
             h('span', { className: 'rtc-holiday-option-date' }, formatDate(holiday.start) + ' 至 ' + formatDate(holiday.end)),
-            h('span', { className: 'rtc-holiday-option-state' }, enabled ? text.ticketEnabled : text.ticketDisabled)); })),
-          h('div', { className: 'rtc-help' }, text.ticketOptInHelp),
-          h('label', { className: 'rtc-label', htmlFor: 'rtc-holidays' }, text.holidays),
-          h('textarea', { id: 'rtc-holidays', className: 'rtc-textarea', value: draft.holidaysText, onChange: (event) => setDraft({ ...draft, holidaysText: event.target.value }) }),
+            h('span', { className: 'rtc-holiday-option-state' }, enabled ? text.ticketEnabled : text.ticketDisabled),
+            h('button', { className: 'rtc-holiday-remove', type: 'button', title: text.remove, 'aria-label': text.remove + holiday.name, onClick: () => removeHoliday(index) }, '×')); }) : h('div', { className: 'rtc-help' }, text.emptyHolidayList)),
           h('div', { className: 'rtc-help' }, text.holidaysHelp),
           h('div', { className: 'rtc-label' }, text.manualName),
           h('div', { className: 'rtc-manual' }, h('input', { className: 'rtc-input', 'aria-label': '假期名称', placeholder: '名称', value: manual.name, onChange: (e) => setManual({ ...manual, name: e.target.value }) }), h('input', { className: 'rtc-input', type: 'date', 'aria-label': '开始日期', value: manual.start, onChange: (e) => setManual({ ...manual, start: e.target.value }) }), h('input', { className: 'rtc-input', type: 'date', 'aria-label': '结束日期', value: manual.end, onChange: (e) => setManual({ ...manual, end: e.target.value }) }), h('button', { className: 'rtc-button', type: 'button', onClick: addManual }, text.add)),
