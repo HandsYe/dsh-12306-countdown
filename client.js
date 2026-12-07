@@ -5,7 +5,7 @@ window.__ModuleLoader__.load({
     const { createRoot } = require('react-dom');
     const h = React.createElement;
     const PACKAGE_NAME = '@handsye/railway-holiday-countdown';
-    const VERSION = '1.2.4';
+    const VERSION = '1.3.0';
     const LOCALE_NS = 'railway-holiday-countdown';
     const STORAGE_KEY = 'dsh-12306-countdown:settings:v1';
     const POSITION_KEY = 'dsh-12306-countdown:position:v1';
@@ -15,14 +15,14 @@ window.__ModuleLoader__.load({
     const SALE_TIMES_URL = 'https://www.12306.cn/index/otn/index12306/queryAllCacheSaleTime';
     const HOLIDAY_URL = 'https://timor.tech/api/holiday/year/';
     const HOLIDAY_VERIFY_URL = 'https://cdn.jsdelivr.net/gh/NateScarlet/holiday-cn@master/';
-    const DEFAULT_SETTINGS = Object.freeze({ from: '北京', to: '上海', saleTime: '08:00', returnSaleTime: '08:00', outboundDaysBefore: 0, returnDaysBefore: 0, holidaysText: '', remoteHolidaysText: '', saleTimeUpdatedAt: '', saleTimeFrom: '', saleTimeTo: '' });
+    const DEFAULT_SETTINGS = Object.freeze({ from: '北京', to: '上海', saleTime: '08:00', returnSaleTime: '08:00', outboundDaysBefore: 0, returnDaysBefore: 0, holidaysText: '', disabledHolidays: [], remoteHolidaysText: '', saleTimeUpdatedAt: '', saleTimeFrom: '', saleTimeTo: '' });
     const text = {
       title: '假期抢票倒计时', outbound: '去程', returning: '返程', onSale: '已起售', saleAt: '起售', travelAt: '乘车',
       settings: '设置', from: '始发站', to: '到达站', route: '行程', saleTime: '车站起售时间', holidays: '假期安排', outboundDaysBefore: '去程提前天数', returnDaysBefore: '返程提前天数', update: '联网更新', updating: '更新中…', manualName: '手动添加假期', add: '添加',
-      holidaysHelp: '每行一个：名称|开始日期|结束日期；单日假期可省略结束日期。',
+      holidaysHelp: '每行一个：名称|开始日期|结束日期；单日假期可省略结束日期。', ticketOptIn: '抢票假期', ticketOptInHelp: '勾选需要抢票的假期；取消勾选后不再显示该假期的去程和返程倒计时，联网更新也会保留选择。', ticketEnabled: '抢票', ticketDisabled: '不抢票',
       save: '保存', cancel: '取消', saved: '设置已保存', saveFailed: '已生效，但无法持久保存', updated: '车站、起售时间和假期已更新', updateFailed: '联网更新失败，已保留原设置', stationInvalid: '请填写始发站和到达站。',
       invalid: '请检查时间和假期格式，结束日期不能早于开始日期。', holidayConflict: '两个假期来源不一致，已保留原设置，请按官方公告手动核对。',
-      official: '预售期按 15 天（含乘车日）计算；起售时间来自 12306；第三方假期双来源交叉校验，最终以国务院公告为准。', empty: '暂无可用假期，请打开设置手动添加或等待联网更新。', stationUnknown: '请选择车站列表中存在的始发站和到达站。', updatePartial: '部分数据已更新，其余来源暂不可用；已保留可用数据。',
+      official: '预售期按 15 天（含乘车日）计算；起售时间来自 12306；第三方假期双来源交叉校验，最终以国务院公告为准。', empty: '暂无可用假期，请打开设置手动添加或等待联网更新。', emptyDisabled: '当前假期均无需抢票，可在设置中重新开启。', stationUnknown: '请选择车站列表中存在的始发站和到达站。', updatePartial: '部分数据已更新，其余来源暂不可用；已保留可用数据。',
       drag: '拖动卡片，或聚焦后使用方向键移动', days: '天',
     };
     const styles = `
@@ -49,6 +49,7 @@ window.__ModuleLoader__.load({
       .rtc-editor{margin-top:12px;padding-top:12px;border-top:1px solid var(--dsw-alias-border-l1);cursor:default}.rtc-label{display:block;margin:9px 0 5px;font-size:12px;color:var(--dsw-alias-label-secondary)}
       .rtc-input{padding:6px 8px;font-size:12px;min-width:0}.rtc-stations{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rtc-stations .rtc-input{width:100%}.rtc-manual{display:grid;grid-template-columns:1fr 110px 110px auto;gap:6px;align-items:end}.rtc-manual .rtc-input{width:100%}.rtc-button:disabled{opacity:.6;cursor:wait}.rtc-textarea{display:block;width:100%;min-height:96px;resize:vertical;padding:8px;font-size:12px;line-height:1.6}
       .rtc-help{font-size:10px;color:var(--dsw-alias-label-secondary);line-height:1.5;margin-top:5px}.rtc-foot a{color:inherit}.rtc-empty{font-size:13px;line-height:1.7;margin-top:14px}.rtc-holiday+.rtc-holiday{margin-top:12px}.rtc-meta{font-size:10px;color:var(--dsw-alias-label-secondary);margin-top:8px;line-height:1.5}.rtc-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}.rtc-notice{font-size:11px;color:var(--dsw-alias-state-success-primary);margin-top:8px}.rtc-error{color:var(--dsw-alias-state-error-primary)}
+      .rtc-holiday-options{display:grid;gap:6px;max-height:180px;overflow:auto}.rtc-holiday-option{display:flex;align-items:center;gap:7px;padding:7px 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-2);cursor:pointer;font-size:12px}.rtc-holiday-option input{margin:0;accent-color:#e5484d}.rtc-holiday-option-name{font-weight:600}.rtc-holiday-option-date{margin-left:auto;color:var(--dsw-alias-label-secondary);font-size:10px}.rtc-holiday-option-state{color:var(--dsw-alias-label-secondary);font-size:10px;flex:none}.rtc-holiday-option-disabled{opacity:.55}
       @media(max-width:420px){.rtc-card{padding:12px}.rtc-count{font-size:20px}}
     `;
     function pad(value) { return String(value).padStart(2, '0'); }
@@ -104,6 +105,7 @@ window.__ModuleLoader__.load({
       return primary.length > 0 && holidaySignature(primary) === holidaySignature(secondary) ? primary : null;
     }
     function serializeHolidays(holidays) { return holidays.map((item) => item.name + '|' + formatDate(item.start) + '|' + formatDate(item.end)).join('\n'); }
+    function holidayKey(holiday) { return serializeHolidays([holiday]); }
     function mergeHolidays(existingText, fetched, now = new Date(), previousRemoteText = '') {
       const existing = parseHolidays(existingText) || []; const previousRemote = new Set((parseHolidays(previousRemoteText) || []).map((item) => item.name + '|' + formatDate(item.start) + '|' + formatDate(item.end))); const legacy = arguments.length < 4; const years = new Set(fetched.map((item) => item.start.getFullYear()));
       const holidays = [...existing.filter((item) => { const signature = item.name + '|' + formatDate(item.start) + '|' + formatDate(item.end); return !previousRemote.has(signature) && !(legacy && fetched.some((remote) => (remote.name === item.name || (remote.name === '春节' && /^除夕|^初[一二三四五六七八]$/.test(item.name))) && years.has(item.start.getFullYear()))); }), ...fetched]
@@ -133,10 +135,12 @@ window.__ModuleLoader__.load({
       const to = typeof source.to === 'string' && source.to.trim() ? source.to.trim() : DEFAULT_SETTINGS.to;
       const outboundDaysBefore = Number.isInteger(source.outboundDaysBefore) && source.outboundDaysBefore >= 0 && source.outboundDaysBefore <= 365 ? source.outboundDaysBefore : 0;
       const returnDaysBefore = Number.isInteger(source.returnDaysBefore) && source.returnDaysBefore >= 0 && source.returnDaysBefore <= 365 ? source.returnDaysBefore : 0;
-      return { from, to, saleTime, returnSaleTime, outboundDaysBefore, returnDaysBefore, holidaysText, remoteHolidaysText: typeof source.remoteHolidaysText === 'string' ? source.remoteHolidaysText : '', saleTimeUpdatedAt: typeof source.saleTimeUpdatedAt === 'string' ? source.saleTimeUpdatedAt : '', saleTimeFrom: typeof source.saleTimeFrom === 'string' ? source.saleTimeFrom : '', saleTimeTo: typeof source.saleTimeTo === 'string' ? source.saleTimeTo : '' };
+      const disabledHolidays = Array.isArray(source.disabledHolidays) ? [...new Set(source.disabledHolidays.map((item) => { const parsed = typeof item === 'string' ? parseHolidays(item) : null; return parsed?.length === 1 ? serializeHolidays(parsed) : null; }).filter(Boolean))] : [];
+      return { from, to, saleTime, returnSaleTime, outboundDaysBefore, returnDaysBefore, holidaysText, disabledHolidays, remoteHolidaysText: typeof source.remoteHolidaysText === 'string' ? source.remoteHolidaysText : '', saleTimeUpdatedAt: typeof source.saleTimeUpdatedAt === 'string' ? source.saleTimeUpdatedAt : '', saleTimeFrom: typeof source.saleTimeFrom === 'string' ? source.saleTimeFrom : '', saleTimeTo: typeof source.saleTimeTo === 'string' ? source.saleTimeTo : '' };
     }
     function getSnapshots(now, settings, preview = false) {
-      const holidays = (parseHolidays(settings.holidaysText) || []).filter((holiday) => !preview || addDays(holiday.end, 1) > now);
+      const disabled = new Set(settings.disabledHolidays || []);
+      const holidays = (parseHolidays(settings.holidaysText) || []).filter((holiday) => !disabled.has(holidayKey(holiday))).filter((holiday) => !preview || addDays(holiday.end, 1) > now);
       const active = holidays.filter((holiday) => now >= addDays(holiday.start, -5) && now < addDays(holiday.end, 6)).sort((a, b) => a.start - b.start);
       const selected = active.length ? active : (preview ? holidays.sort((a, b) => a.start - b.start).slice(0, 1) : []);
       return selected.map((holiday) => {
@@ -406,6 +410,11 @@ window.__ModuleLoader__.load({
           setDraft(nextValue); setNotice('');
         } catch { if (request === saleRequestRef.current) setNotice('updateFailed'); }
       }
+      function toggleHoliday(holiday) {
+        const key = holidayKey(holiday);
+        setDraft((current) => { const disabled = new Set(current.disabledHolidays || []); if (disabled.has(key)) disabled.delete(key); else disabled.add(key); return { ...current, disabledHolidays: [...disabled] }; });
+        setNotice('');
+      }
       function addManual() {
         const line = manual.name.trim() + '|' + manual.start + '|' + (manual.end || manual.start);
         if (!parseHolidays(line)?.length) { setNotice('invalid'); return; }
@@ -427,13 +436,16 @@ window.__ModuleLoader__.load({
         return () => { clearTimeout(timer); clearInterval(refresh); saleRequestRef.current += 1; onlineRequestRef.current += 1; };
       }, [draft.from, draft.to]);
       const snapshots = getSnapshots(now, settings, true);
+      const draftHolidays = parseHolidays(draft.holidaysText) || []; const draftDisabled = new Set(draft.disabledHolidays || []);
+      const futureHolidays = (parseHolidays(settings.holidaysText) || []).filter((holiday) => addDays(holiday.end, 1) > now);
+      const emptyText = futureHolidays.length && futureHolidays.every((holiday) => (settings.disabledHolidays || []).includes(holidayKey(holiday))) ? text.emptyDisabled : text.empty;
       const card = h('section', {
         ref: cardRef, className: 'rtc-card', style: { left: position.x, top: position.y }, tabIndex: 0, 'aria-label': text.title + '。' + text.drag,
         onClick: (event) => event.stopPropagation(), onPointerDown: dragStart, onPointerMove: dragMove, onPointerUp: dragEnd, onPointerCancel: dragEnd, onKeyDown: keyDown,
       },
         h('div', { className: 'rtc-head' },
           h('div', { className: 'rtc-logo', 'aria-hidden': true }, '票'),
-          h('div', { className: 'rtc-heading' }, h('div', { className: 'rtc-title' }, text.title), h('div', { className: 'rtc-subtitle' }, snapshots.length ? snapshots.map((item) => item.holiday.name + ' ' + formatDate(item.holiday.start) + ' 至 ' + formatDate(item.holiday.end)).join('；') : text.empty)),
+          h('div', { className: 'rtc-heading' }, h('div', { className: 'rtc-title' }, text.title), h('div', { className: 'rtc-subtitle' }, snapshots.length ? snapshots.map((item) => item.holiday.name + ' ' + formatDate(item.holiday.start) + ' 至 ' + formatDate(item.holiday.end)).join('；') : emptyText)),
           h('button', { className: 'rtc-button', type: 'button', onClick: (event) => {
             event.stopPropagation();
             setDraft(settings); setNotice(''); setEditing(!editing);
@@ -450,7 +462,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'rtc-trip-top' }, h('span', { className: 'rtc-kind' }, text[trip.kind] + ' · ' + (trip.kind === 'outbound' ? settings.from + ' → ' + settings.to : settings.to + ' → ' + settings.from)), h('span', { className: 'rtc-date' }, text.travelAt + ' ' + formatDate(trip.date))),
             h('div', { className: 'rtc-count' + (trip.status === 'onSale' ? ' rtc-onsale' : '') }, trip.status === 'onSale' ? text.onSale : [duration.days > 0 ? h('small', { key: 'd' }, duration.days + ' ' + text.days) : null, duration.clock]),
             h('div', { className: 'rtc-sale' }, text.saleAt + ' ' + formatDate(trip.saleAt) + ' ' + trip.saleTime));
-        }))))) : h('div', { className: 'rtc-empty' }, text.empty),
+        }))))) : h('div', { className: 'rtc-empty' }, emptyText),
         editing ? h('form', { className: 'rtc-editor', onSubmit: submit },
           h('div', { className: 'rtc-stations' }, h('label', null, h('span', { className: 'rtc-label' }, text.from), h('input', { className: 'rtc-input', list: 'rtc-station-list', value: draft.from, onChange: (e) => setDraft({ ...draft, from: e.target.value }) })), h('label', null, h('span', { className: 'rtc-label' }, text.to), h('input', { className: 'rtc-input', list: 'rtc-station-list', value: draft.to, onChange: (e) => setDraft({ ...draft, to: e.target.value }) }))),
           h('datalist', { id: 'rtc-station-list' }, stations.map((station) => h('option', { key: station.code, value: station.name }, station.pinyin))),
@@ -460,6 +472,13 @@ window.__ModuleLoader__.load({
           h('label', { className: 'rtc-label', htmlFor: 'rtc-return-days-before' }, text.returnDaysBefore),
           h('input', { id: 'rtc-return-days-before', className: 'rtc-input', type: 'number', min: 0, max: 365, step: 1, value: draft.returnDaysBefore, onChange: (event) => setDraft({ ...draft, returnDaysBefore: event.target.value === '' ? '' : Number(event.target.value) }) }),
           h('div', { className: 'rtc-help' }, '返程乘车日 = 假期最后一日 − 提前天数；填 0 表示假期最后一日。'),
+          h('div', { className: 'rtc-label' }, text.ticketOptIn),
+          h('div', { className: 'rtc-holiday-options' }, draftHolidays.map((holiday, index) => { const key = holidayKey(holiday); const enabled = !draftDisabled.has(key); return h('label', { className: 'rtc-holiday-option' + (enabled ? '' : ' rtc-holiday-option-disabled'), key: key + index },
+            h('input', { type: 'checkbox', checked: enabled, 'aria-label': holiday.name + text.ticketEnabled, onChange: () => toggleHoliday(holiday) }),
+            h('span', { className: 'rtc-holiday-option-name' }, holiday.name),
+            h('span', { className: 'rtc-holiday-option-date' }, formatDate(holiday.start) + ' 至 ' + formatDate(holiday.end)),
+            h('span', { className: 'rtc-holiday-option-state' }, enabled ? text.ticketEnabled : text.ticketDisabled)); })),
+          h('div', { className: 'rtc-help' }, text.ticketOptInHelp),
           h('label', { className: 'rtc-label', htmlFor: 'rtc-holidays' }, text.holidays),
           h('textarea', { id: 'rtc-holidays', className: 'rtc-textarea', value: draft.holidaysText, onChange: (event) => setDraft({ ...draft, holidaysText: event.target.value }) }),
           h('div', { className: 'rtc-help' }, text.holidaysHelp),
@@ -581,7 +600,7 @@ window.__ModuleLoader__.load({
           name: 'sidebar.panellist.actions', id: 'railway-remote-control', locale: LOCALE_NS,
         }, RemoteControlMoreItem));
       },
-      _test: { parseDate, parseHolidays, normalizeSettings, getSnapshot, getSnapshots, formatDuration, clampPosition, parseStations, selectSaleTime, parseHolidayPayload, parseSecondaryHolidayPayload, validateHolidaySources, mergeHolidays },
+      _test: { parseDate, parseHolidays, holidayKey, normalizeSettings, getSnapshot, getSnapshots, formatDuration, clampPosition, parseStations, selectSaleTime, parseHolidayPayload, parseSecondaryHolidayPayload, validateHolidaySources, mergeHolidays },
     };
   },
 });

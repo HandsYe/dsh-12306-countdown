@@ -144,6 +144,34 @@ test('normalizes update metadata without changing manual holidays', () => {
   assert.ok(value.holidaysText.includes('家庭旅行'));
 });
 
+test('skips a holiday opted out of ticket grabbing and selects the next enabled one', () => {
+  const value = { saleTime: '08:00', holidaysText: '元旦|2027-01-01|2027-01-03\n春节|2027-02-06|2027-02-12', disabledHolidays: ['元旦|2027-01-01|2027-01-03'] };
+  const preview = logic.getSnapshot(new Date(2026, 11, 1), value, true);
+  assert.equal(preview.holiday.name, '春节');
+  const active = logic.getSnapshots(new Date(2027, 0, 1), value);
+  assert.equal(active.length, 0);
+});
+
+test('returns no countdown when every holiday is disabled, and restores it when re-enabled', () => {
+  const disabled = { ...settings, disabledHolidays: ['春节|2027-02-06|2027-02-12'] };
+  assert.equal(logic.getSnapshot(new Date(2027, 1, 1), disabled), null);
+  assert.equal(logic.getSnapshot(new Date(2026, 11, 1), disabled, true), null);
+  assert.equal(logic.getSnapshot(new Date(2027, 1, 1), { ...disabled, disabledHolidays: [] }).holiday.name, '春节');
+});
+
+test('normalizes and deduplicates persistent holiday opt-out keys', () => {
+  const value = logic.normalizeSettings({ disabledHolidays: [' 元旦 | 2027-01-01 | 2027-01-03 ', '元旦|2027-01-01|2027-01-03', 'bad', 42] });
+  assert.deepEqual([...value.disabledHolidays], ['元旦|2027-01-01|2027-01-03']);
+});
+
+test('keeps holiday opt-outs when verified remote data refreshes the holiday text', () => {
+  const current = logic.normalizeSettings({ holidaysText: '元旦|2027-01-01|2027-01-03', disabledHolidays: ['元旦|2027-01-01|2027-01-03'] });
+  const remote = [{ name: '元旦', start: logic.parseDate('2027-01-01'), end: logic.parseDate('2027-01-03') }, { name: '春节', start: logic.parseDate('2027-02-06'), end: logic.parseDate('2027-02-12') }];
+  const next = logic.normalizeSettings({ ...current, holidaysText: logic.mergeHolidays(current.holidaysText, remote, new Date(2026, 11, 1), current.holidaysText) });
+  assert.deepEqual([...next.disabledHolidays], ['元旦|2027-01-01|2027-01-03']);
+  assert.equal(logic.getSnapshot(new Date(2026, 11, 1), next, true).holiday.name, '春节');
+});
+
 test('standalone fallback: module exposes slots and the ticket toggle hook is optional', () => {
   assert.equal(pluginModule.inject.includes('slots'), true);
   assert.equal(pluginModule.inject.includes('layout'), false);

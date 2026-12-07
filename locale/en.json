@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "12306 Holiday Ticket Countdown",
-    "description": "Ticket-sale reminders for holiday outbound and return journeys, visible only within five days of configured holidays."
+    "description": "Ticket-sale reminders for holiday outbound and return journeys, with custom holidays, station sale times, and per-holiday opt-out."
   }
 }
