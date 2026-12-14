@@ -2,10 +2,10 @@ window.__ModuleLoader__.load({
   id: '@handsye/railway-holiday-countdown',
   factory(require) {
     const React = require('react');
-    const { createRoot } = require('react-dom');
+    const { createRoot } = require('react-dom/client');
     const h = React.createElement;
     const PACKAGE_NAME = '@handsye/railway-holiday-countdown';
-    const VERSION = '1.4.0';
+    const VERSION = '1.4.2';
     const LOCALE_NS = 'railway-holiday-countdown';
     const STORAGE_KEY = 'dsh-12306-countdown:settings:v1';
     const POSITION_KEY = 'dsh-12306-countdown:position:v1';

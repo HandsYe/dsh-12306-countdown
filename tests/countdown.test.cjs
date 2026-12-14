@@ -7,12 +7,24 @@ const manifest = require('../package.json');
 let definition;
 const context = { window: { __ModuleLoader__: { load(value) { definition = value; } } }, console, setInterval, clearInterval, setTimeout, clearTimeout };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'client.js'), 'utf8'), context);
-const pluginModule = definition.factory((id) => id === 'react-dom' ? { createPortal() {}, createRoot() { return { render() {}, unmount() {} }; } } : { Component: class {}, createElement() {} });
+const requestedModules = [];
+const pluginModule = definition.factory((id) => {
+  requestedModules.push(id);
+  if (id === 'react-dom/client') return { createRoot() { return { render() {}, unmount() {} }; } };
+  if (id === 'react-dom') return { createPortal() {} };
+  if (id === 'react') return { Component: class {}, createElement() {} };
+  throw new Error('Unexpected browser module: ' + id);
+});
 assert.equal(definition.id, manifest.name);
 assert.equal(pluginModule.name, manifest.name);
 assert.deepEqual([...pluginModule.inject], ['slots', 'locale']);
 const logic = pluginModule._test;
 const settings = { saleTime: '08:00', holidaysText: '春节|2027-02-06|2027-02-12' };
+
+test('loads createRoot from the React 19 client entry', () => {
+  assert.ok(requestedModules.includes('react-dom/client'));
+  assert.equal(requestedModules.includes('react-dom'), false);
+});
 
 test('uses a 15-day inclusive presale period for outbound and return', () => {
   const snapshot = logic.getSnapshot(new Date(2027, 1, 1, 12), settings);
